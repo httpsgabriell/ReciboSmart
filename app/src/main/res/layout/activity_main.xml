@@ -8,11 +8,11 @@
     tools:context=".MainActivity">
 
     <Button
-        android:id="@+id/btnSobre"
+        android:id="@+id/btnVerRecibos"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:onClick="abrirEcraSobre"
-        android:text="Button"
+        android:text="Ver Recibos"
         app:layout_constraintBottom_toBottomOf="parent"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent"
@@ -25,6 +25,6 @@
         android:layout_marginTop="19dp"
         android:onClick="abrirEcraNovoRecibo"
         android:text="Novo Recibo"
-        app:layout_constraintStart_toStartOf="@+id/btnSobre"
-        app:layout_constraintTop_toBottomOf="@+id/btnSobre" />
+        app:layout_constraintStart_toStartOf="@+id/btnVerRecibos"
+        app:layout_constraintTop_toBottomOf="@+id/btnVerRecibos" />
 </androidx.constraintlayout.widget.ConstraintLayout>

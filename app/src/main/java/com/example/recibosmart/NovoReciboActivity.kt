@@ -2,22 +2,35 @@ package com.example.recibosmart
 
 import android.graphics.Bitmap
 import android.os.Bundle
+import android.util.Base64
 import android.widget.Button
+import android.widget.EditText
 import android.widget.ImageView
+import android.widget.Toast
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
+import com.example.recibosmart.model.Recibo
+import com.example.recibosmart.retrofit.RetrofitInitializer
+import retrofit2.Call
+import retrofit2.Callback
+import retrofit2.Response
+import java.io.ByteArrayOutputStream
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 class NovoReciboActivity : AppCompatActivity() {
 
-    // 1. Contrato da câmara: o que fazer quando a foto é tirada
+    private var bitmapAtual: Bitmap? = null
+
     private val tirarFoto = registerForActivityResult(ActivityResultContracts.TakePicturePreview()) { bitmap: Bitmap? ->
         if (bitmap != null) {
-            // Encontra a ImageView e coloca lá a foto tirada
             val imgRecibo: ImageView = findViewById(R.id.imgRecibo)
             imgRecibo.setImageBitmap(bitmap)
+            bitmapAtual = bitmap
         }
     }
 
@@ -26,17 +39,81 @@ class NovoReciboActivity : AppCompatActivity() {
         enableEdgeToEdge()
         setContentView(R.layout.activity_novo_recibo)
 
-        // Código padrão do Android Studio para as margens
         ViewCompat.setOnApplyWindowInsetsListener(findViewById(R.id.main)) { v, insets ->
             val systemBars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
             v.setPadding(systemBars.left, systemBars.top, systemBars.right, systemBars.bottom)
             insets
         }
 
-        // 2. Ligar o botão roxo à ação de abrir a câmara
+        val etLoja: EditText = findViewById(R.id.etLoja)
+        val etValor: EditText = findViewById(R.id.etValor)
         val btnFotografar: Button = findViewById(R.id.btnFotografar)
+        val btnGuardar: Button = findViewById(R.id.btnGuardar)
+
         btnFotografar.setOnClickListener {
-            tirarFoto.launch(null) // Abre a câmara nativa
+            tirarFoto.launch(null)
         }
+
+        btnGuardar.setOnClickListener {
+            val loja = etLoja.text.toString().trim()
+            val valorTexto = etValor.text.toString().trim().replace(",", ".")
+            val valorTotal = valorTexto.toDoubleOrNull()
+
+            if (bitmapAtual == null) {
+                Toast.makeText(this, "Tira uma fotografia ao recibo primeiro!", Toast.LENGTH_SHORT).show()
+                return@setOnClickListener
+            }
+
+            if (loja.isEmpty()) {
+                etLoja.error = "Indica o nome da loja"
+                return@setOnClickListener
+            }
+
+            if (valorTotal == null || valorTotal <= 0) {
+                etValor.error = "Indica um valor válido"
+                return@setOnClickListener
+            }
+
+            Thread {
+                enviarReciboParaApi(loja, valorTotal)
+            }.start()
+        }
+    }
+
+    private fun enviarReciboParaApi(loja: String, valorTotal: Double) {
+        val fotoBase64 = converterBitmapParaBase64(bitmapAtual!!)
+        val dataAtual = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss'Z'", Locale.getDefault()).format(Date())
+
+        val novoRecibo = Recibo(
+            loja = loja,
+            valorTotal = valorTotal,
+            dataCompra = dataAtual,
+            imagemBase64 = fotoBase64
+        )
+
+        val call = RetrofitInitializer().reciboService().addRecibo(novoRecibo)
+
+        call.enqueue(object : Callback<Recibo> {
+            override fun onResponse(call: Call<Recibo>, response: Response<Recibo>) {
+                if (response.isSuccessful) {
+                    Toast.makeText(this@NovoReciboActivity, "Sucesso! Recibo guardado na Base de Dados.", Toast.LENGTH_LONG).show()
+                    finish()
+                } else {
+                    Toast.makeText(this@NovoReciboActivity, "Erro do Servidor: ${response.code()}", Toast.LENGTH_LONG).show()
+                }
+            }
+
+            override fun onFailure(call: Call<Recibo>, t: Throwable) {
+                Toast.makeText(this@NovoReciboActivity, "Erro de net: Não encontrei a API. ${t.message}", Toast.LENGTH_LONG).show()
+                t.printStackTrace()
+            }
+        })
+    }
+
+    private fun converterBitmapParaBase64(bitmap: Bitmap): String {
+        val stream = ByteArrayOutputStream()
+        bitmap.compress(Bitmap.CompressFormat.JPEG, 70, stream)
+        val byteArray = stream.toByteArray()
+        return Base64.encodeToString(byteArray, Base64.DEFAULT)
     }
 }
