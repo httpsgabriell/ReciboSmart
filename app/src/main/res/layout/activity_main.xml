@@ -27,4 +27,15 @@
         android:text="Novo Recibo"
         app:layout_constraintStart_toStartOf="@+id/btnVerRecibos"
         app:layout_constraintTop_toBottomOf="@+id/btnVerRecibos" />
+
+    <Button
+        android:id="@+id/btnSobre"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="19dp"
+        android:onClick="abrirEcraSobre"
+        android:text="Sobre a aplicação"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintTop_toBottomOf="@id/btnNovoRecibo" />
 </androidx.constraintlayout.widget.ConstraintLayout>

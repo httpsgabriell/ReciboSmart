@@ -1,7 +1,11 @@
 <resources>
     <string name="app_name">ReciboSmart</string>
-    <string name="txt_curso_ano">Licenciatura em Eng. Informática - DAM - 2026/27</string>
+
+    <string name="txt_curso_ano">Licenciatura em Engenharia Informática\nDesenvolvimento de Aplicações Móveis\nAno letivo 2026/2027</string>
+
     <string name="txt_aluno1">26401 - Gabriel Carvalho</string>
+
     <string name="txt_aluno2">25971 - Gonçalo Silva</string>
-    <string name="txt_bibliotecas">Bibliotecas: (A preencher mais tarde)</string>
+
+    <string name="txt_bibliotecas">Retrofit - Comunicação com a API REST.\nhttps://github.com/square/retrofit\n\nGson - Conversão de dados JSON.\nhttps://github.com/google/gson\n\nAndroidX - Componentes Android e RecyclerView.\nhttps://developer.android.com/jetpack/androidx\n\nMaterial Components - Componentes da interface gráfica.\nhttps://github.com/material-components/material-components-android</string>
 </resources>
