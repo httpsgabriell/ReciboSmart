@@ -13,6 +13,8 @@ import com.example.recibosmart.retrofit.RetrofitInitializer
 import retrofit2.Call
 import retrofit2.Callback
 import retrofit2.Response
+import android.widget.TextView
+import java.util.Locale
 
 class ListaRecibosActivity : AppCompatActivity() {
 
@@ -43,6 +45,17 @@ class ListaRecibosActivity : AppCompatActivity() {
                 if (response.isSuccessful) {
                     val lista = response.body() ?: emptyList()
                     rvRecibos.adapter = ReciboAdapter(lista)
+                    // Calcula o valor total de todos os recibos
+                    val total = lista.sumOf { it.valorTotal }
+
+                    // Apresenta o total no ecrã
+                    val tvTotal = findViewById<TextView>(R.id.tvTotalDespesas)
+
+                    tvTotal.text = String.format(
+                        Locale.forLanguageTag("pt-PT"),
+                        "Total de despesas: %.2f €",
+                        total
+                    )
                 } else {
                     Toast.makeText(this@ListaRecibosActivity, "Erro ao carregar: ${response.code()}", Toast.LENGTH_LONG).show()
                 }
