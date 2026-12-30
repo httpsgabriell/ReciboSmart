@@ -11,7 +11,10 @@ import androidx.recyclerview.widget.RecyclerView
 import com.example.recibosmart.model.Recibo
 import java.util.Locale
 
-class ReciboAdapter(private val listaRecibos: List<Recibo>) :
+class ReciboAdapter(
+    private val listaRecibos: List<Recibo>,
+    private val onReciboClick: (Recibo) -> Unit = {}
+) :
     RecyclerView.Adapter<ReciboAdapter.ReciboViewHolder>() {
 
     class ReciboViewHolder(view: View) : RecyclerView.ViewHolder(view) {
@@ -29,6 +32,11 @@ class ReciboAdapter(private val listaRecibos: List<Recibo>) :
 
     override fun onBindViewHolder(holder: ReciboViewHolder, position: Int) {
         val recibo = listaRecibos[position]
+
+        // Deteta quando o utilizador seleciona um recibo
+        holder.itemView.setOnClickListener {
+            onReciboClick(recibo)
+        }
 
         holder.tvLoja.text = recibo.loja
         holder.tvValor.text = String.format(Locale.getDefault(), "%.2f €", recibo.valorTotal)

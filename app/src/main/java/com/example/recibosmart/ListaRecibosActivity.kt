@@ -16,6 +16,10 @@ import retrofit2.Call
 import retrofit2.Callback
 import retrofit2.Response
 import java.util.Locale
+import androidx.appcompat.app.AlertDialog
+import android.graphics.BitmapFactory
+import android.util.Base64
+import android.widget.ImageView
 
 class ListaRecibosActivity : AppCompatActivity() {
 
@@ -77,9 +81,10 @@ class ListaRecibosActivity : AppCompatActivity() {
             it.loja.contains(texto, ignoreCase = true)
         }
 
-        rvRecibos.adapter = ReciboAdapter(listaFiltrada)
+        rvRecibos.adapter = ReciboAdapter(listaFiltrada) { recibo ->
+            mostrarDetalhes(recibo)
+        }
     }
-
     // Obtém os recibos através da API
     private fun carregarRecibos() {
 
@@ -133,5 +138,47 @@ class ListaRecibosActivity : AppCompatActivity() {
                 ).show()
             }
         })
+    }
+
+    // Apresenta os detalhes do recibo selecionado
+    private fun mostrarDetalhes(recibo: Recibo) {
+
+        val view = layoutInflater.inflate(
+            R.layout.dialog_detalhe_recibo, null
+        )
+
+        val imagem = view.findViewById<ImageView>(R.id.imgDetalhe)
+        val detalhes = view.findViewById<TextView>(R.id.tvDetalhes)
+
+        val valor = String.format(
+            Locale.forLanguageTag("pt-PT"),
+            "%.2f",
+            recibo.valorTotal
+        )
+
+        detalhes.text = "Loja: ${recibo.loja}\n" +
+                "Data: ${recibo.dataCompra.take(10)}\n" +
+                "Valor: $valor €"
+
+        // Converte Base64 para imagem
+        try {
+            val bytes = Base64.decode(recibo.imagemBase64, Base64.DEFAULT)
+            val bitmap = BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+
+            if (bitmap != null) {
+                imagem.setImageBitmap(bitmap)
+            } else {
+                imagem.setImageResource(android.R.drawable.ic_menu_gallery)
+            }
+
+        } catch (e: Exception) {
+            imagem.setImageResource(android.R.drawable.ic_menu_gallery)
+        }
+
+        AlertDialog.Builder(this)
+            .setTitle("Detalhes do recibo")
+            .setView(view)
+            .setPositiveButton("Fechar", null)
+            .show()
     }
 }
