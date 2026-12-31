@@ -20,6 +20,7 @@ import androidx.appcompat.app.AlertDialog
 import android.graphics.BitmapFactory
 import android.util.Base64
 import android.widget.ImageView
+import android.widget.EditText
 
 class ListaRecibosActivity : AppCompatActivity() {
 
@@ -162,6 +163,9 @@ class ListaRecibosActivity : AppCompatActivity() {
         AlertDialog.Builder(this)
             .setTitle("Detalhes do recibo")
             .setView(view)
+            .setNeutralButton("Editar") { _, _ ->
+                editarRecibo(recibo)
+            }
             .setPositiveButton("Fechar", null)
             .show()
     }
@@ -216,5 +220,64 @@ class ListaRecibosActivity : AppCompatActivity() {
                 }
             }
         }.start()
+    }
+
+    // Abre o formulário de edição do recibo
+    private fun editarRecibo(recibo: Recibo) {
+
+        val view = layoutInflater.inflate(
+            R.layout.dialog_editar_recibo, null
+        )
+
+        val etLoja = view.findViewById<EditText>(R.id.etEditarLoja)
+        val etValor = view.findViewById<EditText>(R.id.etEditarValor)
+
+        // Preenche os campos com os dados atuais
+        etLoja.setText(recibo.loja)
+        etValor.setText(recibo.valorTotal.toString())
+
+        val dialog = AlertDialog.Builder(this)
+            .setTitle("Editar recibo")
+            .setView(view)
+            .setNegativeButton("Cancelar", null)
+            .setPositiveButton("Guardar", null)
+            .create()
+
+        dialog.show()
+
+        dialog.getButton(AlertDialog.BUTTON_POSITIVE)
+            .setOnClickListener {
+
+                val loja = etLoja.text.toString().trim()
+
+                val valorTexto = etValor.text.toString().trim()
+
+                val valor = valorTexto
+                    .replace(",", ".")
+                    .toDoubleOrNull()
+
+                // Validação do nome da loja
+                if (loja.isEmpty()) {
+                    etLoja.error = "Indica o nome da loja"
+                    return@setOnClickListener
+                }
+
+                // Valida o valor e limita a duas casas decimais
+                if (valor == null ||
+                    !valor.isFinite() ||
+                    valor <= 0 ||
+                    !valorTexto.matches(Regex("""\d+([.,]\d{1,2})?"""))
+                ) {
+                    etValor.error = "Indica um valor positivo com até duas casas decimais"
+                    return@setOnClickListener
+                }
+
+                // TODO: integrar a operação PUT da API
+                Toast.makeText(
+                    this,
+                    "Dados válidos. A edição ainda não está disponível na API.",
+                    Toast.LENGTH_LONG
+                ).show()
+            }
     }
 }
