@@ -23,6 +23,13 @@ class MainActivity : AppCompatActivity() {
             val intent = Intent(this, ListaRecibosActivity::class.java)
             startActivity(intent)
         }
+
+        val btnLogin: Button = findViewById(R.id.btnLogin)
+
+        btnLogin.setOnClickListener {
+            val intent = Intent(this, LoginActivity::class.java)
+            startActivity(intent)
+        }
     }
     fun abrirEcraSobre(view: android.view.View) {
         val intent = android.content.Intent(this, SobreActivity::class.java)
