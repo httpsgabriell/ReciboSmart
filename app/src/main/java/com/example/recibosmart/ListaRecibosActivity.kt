@@ -166,6 +166,9 @@ class ListaRecibosActivity : AppCompatActivity() {
             .setNeutralButton("Editar") { _, _ ->
                 editarRecibo(recibo)
             }
+            .setNegativeButton("Eliminar") { _, _ ->
+                confirmarEliminacao(recibo)
+            }
             .setPositiveButton("Fechar", null)
             .show()
     }
@@ -279,5 +282,27 @@ class ListaRecibosActivity : AppCompatActivity() {
                     Toast.LENGTH_LONG
                 ).show()
             }
+    }
+
+    // Pede confirmação antes de eliminar um recibo
+    private fun confirmarEliminacao(recibo: Recibo) {
+
+        AlertDialog.Builder(this)
+            .setTitle("Eliminar recibo")
+            .setMessage(
+                "Tens a certeza de que pretendes eliminar " +
+                        "o recibo de ${recibo.loja}?"
+            )
+            .setNegativeButton("Cancelar", null)
+            .setPositiveButton("Eliminar") { _, _ ->
+
+                // TODO: integrar a operação DELETE da API
+                Toast.makeText(
+                    this,
+                    "A eliminação ainda não está disponível na API.",
+                    Toast.LENGTH_LONG
+                ).show()
+            }
+            .show()
     }
 }
