@@ -25,6 +25,7 @@ class ListaRecibosActivity : AppCompatActivity() {
 
     private lateinit var rvRecibos: RecyclerView
     private lateinit var pesquisa: SearchView
+    private lateinit var recibosLocal: RecibosLocal
 
     // Guarda a lista original de recibos
     private var listaCompleta: List<Recibo> = emptyList()
@@ -72,6 +73,7 @@ class ListaRecibosActivity : AppCompatActivity() {
             }
         )
 
+        recibosLocal = RecibosLocal(this)
         carregarRecibos()
     }
 
@@ -99,31 +101,17 @@ class ListaRecibosActivity : AppCompatActivity() {
             ) {
                 if (response.isSuccessful) {
 
-                    listaCompleta = response.body() ?: emptyList()
+                    val lista = response.body() ?: emptyList()
 
-                    filtrarRecibos(pesquisa.query.toString())
+                    apresentarRecibos(lista)
 
-                    // Calcula o total de despesas
-                    val total = listaCompleta.sumOf {
-                        it.valorTotal
-                    }
-
-                    val tvTotal = findViewById<TextView>(
-                        R.id.tvTotalDespesas
-                    )
-
-                    tvTotal.text = String.format(
-                        Locale.forLanguageTag("pt-PT"),
-                        "Total de despesas: %.2f €",
-                        total
-                    )
+                    // Guarda uma cópia local em segundo plano
+                    Thread {
+                        recibosLocal.guardar(lista)
+                    }.start()
 
                 } else {
-                    Toast.makeText(
-                        this@ListaRecibosActivity,
-                        "Erro ao carregar: ${response.code()}",
-                        Toast.LENGTH_LONG
-                    ).show()
+                    carregarRecibosLocais()
                 }
             }
 
@@ -131,11 +119,7 @@ class ListaRecibosActivity : AppCompatActivity() {
                 call: Call<List<Recibo>>,
                 t: Throwable
             ) {
-                Toast.makeText(
-                    this@ListaRecibosActivity,
-                    "Erro de rede: ${t.message}",
-                    Toast.LENGTH_LONG
-                ).show()
+                carregarRecibosLocais()
             }
         })
     }
@@ -180,5 +164,57 @@ class ListaRecibosActivity : AppCompatActivity() {
             .setView(view)
             .setPositiveButton("Fechar", null)
             .show()
+    }
+
+    // Apresenta a lista e calcula o total de despesas
+    private fun apresentarRecibos(
+        lista: List<Recibo>,
+        offline: Boolean = false
+    ) {
+        listaCompleta = lista
+        filtrarRecibos(pesquisa.query.toString())
+
+        val total = listaCompleta.sumOf { it.valorTotal }
+
+        val tvTotal = findViewById<TextView>(R.id.tvTotalDespesas)
+
+        val titulo = if (offline) {
+            "Total guardado"
+        } else {
+            "Total de despesas"
+        }
+
+        tvTotal.text = String.format(
+            Locale.forLanguageTag("pt-PT"),
+            "$titulo: %.2f €",
+            total
+        )
+    }
+
+    // Recupera os recibos locais quando a API falha
+    private fun carregarRecibosLocais() {
+        Thread {
+            val lista = recibosLocal.carregar()
+
+            runOnUiThread {
+                if (!isFinishing && !isDestroyed) {
+                    if (lista != null) {
+                        apresentarRecibos(lista, true)
+
+                        Toast.makeText(
+                            this,
+                            "API indisponível. A mostrar recibos guardados.",
+                            Toast.LENGTH_LONG
+                        ).show()
+                    } else {
+                        Toast.makeText(
+                            this,
+                            "Não existem recibos guardados localmente.",
+                            Toast.LENGTH_LONG
+                        ).show()
+                    }
+                }
+            }
+        }.start()
     }
 }
