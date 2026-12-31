@@ -21,12 +21,17 @@ import java.io.ByteArrayOutputStream
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import java.util.TimeZone
 
 class NovoReciboActivity : AppCompatActivity() {
 
     private var bitmapAtual: Bitmap? = null
 
-    private val tirarFoto = registerForActivityResult(ActivityResultContracts.TakePicturePreview()) { bitmap: Bitmap? ->
+    // Captura uma fotografia através da câmara
+    private val tirarFoto = registerForActivityResult(
+        ActivityResultContracts.TakePicturePreview()
+    ) { bitmap: Bitmap? ->
+
         if (bitmap != null) {
             val imgRecibo: ImageView = findViewById(R.id.imgRecibo)
             imgRecibo.setImageBitmap(bitmap)
@@ -39,9 +44,21 @@ class NovoReciboActivity : AppCompatActivity() {
         enableEdgeToEdge()
         setContentView(R.layout.activity_novo_recibo)
 
-        ViewCompat.setOnApplyWindowInsetsListener(findViewById(R.id.main)) { v, insets ->
-            val systemBars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
-            v.setPadding(systemBars.left, systemBars.top, systemBars.right, systemBars.bottom)
+        ViewCompat.setOnApplyWindowInsetsListener(
+            findViewById(R.id.main)
+        ) { v, insets ->
+
+            val systemBars = insets.getInsets(
+                WindowInsetsCompat.Type.systemBars()
+            )
+
+            v.setPadding(
+                systemBars.left,
+                systemBars.top,
+                systemBars.right,
+                systemBars.bottom
+            )
+
             insets
         }
 
@@ -55,34 +72,96 @@ class NovoReciboActivity : AppCompatActivity() {
         }
 
         btnGuardar.setOnClickListener {
-            val loja = etLoja.text.toString().trim()
-            val valorTexto = etValor.text.toString().trim().replace(",", ".")
-            val valorTotal = valorTexto.toDoubleOrNull()
 
-            if (bitmapAtual == null) {
-                Toast.makeText(this, "Tira uma fotografia ao recibo primeiro!", Toast.LENGTH_SHORT).show()
+            val loja = etLoja.text.toString().trim()
+
+            val valorTexto = etValor.text.toString()
+                .trim()
+                .replace(",", ".")
+
+            val valorTotal = valorTexto.toDoubleOrNull()
+            val fotografia = bitmapAtual
+
+            // Validação da fotografia
+            if (fotografia == null) {
+                Toast.makeText(
+                    this,
+                    "Tira uma fotografia ao recibo primeiro!",
+                    Toast.LENGTH_SHORT
+                ).show()
+
                 return@setOnClickListener
             }
 
+            // Validação do nome da loja
             if (loja.isEmpty()) {
                 etLoja.error = "Indica o nome da loja"
                 return@setOnClickListener
             }
 
-            if (valorTotal == null || valorTotal <= 0) {
-                etValor.error = "Indica um valor válido"
+            // Validação do valor do recibo
+            if (
+                valorTotal == null ||
+                !valorTotal.isFinite() ||
+                valorTotal <= 0 ||
+                !valorTexto.matches(Regex("""\d+(\.\d{1,2})?"""))
+            ) {
+                etValor.error =
+                    "Indica um valor positivo com até duas casas decimais"
+
                 return@setOnClickListener
             }
 
+            // Impede o envio repetido do mesmo recibo
+            definirBotoesAtivos(false)
+
             Thread {
-                enviarReciboParaApi(loja, valorTotal)
+                try {
+                    enviarReciboParaApi(
+                        loja,
+                        valorTotal,
+                        fotografia
+                    )
+                } catch (e: Exception) {
+                    runOnUiThread {
+                        definirBotoesAtivos(true)
+
+                        Toast.makeText(
+                            this@NovoReciboActivity,
+                            "Erro ao preparar o recibo.",
+                            Toast.LENGTH_LONG
+                        ).show()
+                    }
+
+                    e.printStackTrace()
+                }
             }.start()
         }
     }
 
-    private fun enviarReciboParaApi(loja: String, valorTotal: Double) {
-        val fotoBase64 = converterBitmapParaBase64(bitmapAtual!!)
-        val dataAtual = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss'Z'", Locale.getDefault()).format(Date())
+    // Ativa ou desativa os botões
+    private fun definirBotoesAtivos(ativos: Boolean) {
+        findViewById<Button>(R.id.btnGuardar).isEnabled = ativos
+        findViewById<Button>(R.id.btnFotografar).isEnabled = ativos
+    }
+
+    // Envia o novo recibo para a API
+    private fun enviarReciboParaApi(
+        loja: String,
+        valorTotal: Double,
+        fotografia: Bitmap
+    ) {
+
+        val fotoBase64 = converterBitmapParaBase64(fotografia)
+
+        val formatoData = SimpleDateFormat(
+            "yyyy-MM-dd'T'HH:mm:ss'Z'",
+            Locale.US
+        )
+
+        formatoData.timeZone = TimeZone.getTimeZone("UTC")
+
+        val dataAtual = formatoData.format(Date())
 
         val novoRecibo = Recibo(
             loja = loja,
@@ -91,29 +170,72 @@ class NovoReciboActivity : AppCompatActivity() {
             imagemBase64 = fotoBase64
         )
 
-        val call = RetrofitInitializer().reciboService().addRecibo(novoRecibo)
+        val call = RetrofitInitializer()
+            .reciboService()
+            .addRecibo(novoRecibo)
 
         call.enqueue(object : Callback<Recibo> {
-            override fun onResponse(call: Call<Recibo>, response: Response<Recibo>) {
+
+            override fun onResponse(
+                call: Call<Recibo>,
+                response: Response<Recibo>
+            ) {
+
                 if (response.isSuccessful) {
-                    Toast.makeText(this@NovoReciboActivity, "Sucesso! Recibo guardado na Base de Dados.", Toast.LENGTH_LONG).show()
+
+                    Toast.makeText(
+                        this@NovoReciboActivity,
+                        "Sucesso! Recibo guardado na Base de Dados.",
+                        Toast.LENGTH_LONG
+                    ).show()
+
                     finish()
+
                 } else {
-                    Toast.makeText(this@NovoReciboActivity, "Erro do Servidor: ${response.code()}", Toast.LENGTH_LONG).show()
+
+                    // Permite tentar novamente
+                    definirBotoesAtivos(true)
+
+                    Toast.makeText(
+                        this@NovoReciboActivity,
+                        "Erro do servidor: ${response.code()}",
+                        Toast.LENGTH_LONG
+                    ).show()
                 }
             }
 
-            override fun onFailure(call: Call<Recibo>, t: Throwable) {
-                Toast.makeText(this@NovoReciboActivity, "Erro de net: Não encontrei a API. ${t.message}", Toast.LENGTH_LONG).show()
+            override fun onFailure(
+                call: Call<Recibo>,
+                t: Throwable
+            ) {
+
+                // Reativa os botões caso a API esteja indisponível
+                definirBotoesAtivos(true)
+
+                Toast.makeText(
+                    this@NovoReciboActivity,
+                    "Não foi possível estabelecer ligação à API.",
+                    Toast.LENGTH_LONG
+                ).show()
+
                 t.printStackTrace()
             }
         })
     }
 
+    // Converte a fotografia para Base64
     private fun converterBitmapParaBase64(bitmap: Bitmap): String {
+
         val stream = ByteArrayOutputStream()
-        bitmap.compress(Bitmap.CompressFormat.JPEG, 70, stream)
+
+        bitmap.compress(
+            Bitmap.CompressFormat.JPEG,
+            70,
+            stream
+        )
+
         val byteArray = stream.toByteArray()
+
         return Base64.encodeToString(byteArray, Base64.DEFAULT)
     }
 }
